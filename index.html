@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我們的婚禮邀請函 | Wedding Invitation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=Noto+Sans+TC:wght@300;400;500;600&family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : '';
+    const initialToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : '';
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isCloudReady = false;
+
+    window.guestCloudBridge = {
+      isReady: () => isCloudReady,
+      addRsvpToCloud: async (entry) => {
+        if (!isCloudReady || !db || !currentUser) return false;
+        try {
+          const rsvpDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'wedding_rsvps', entry.id);
+          await setDoc(rsvpDocRef, entry);
+          return true;
+        } catch (err) {
+          console.warn('雲端儲存賓客回覆失敗:', err);
+          return false;
+        }
+      }
+    };
+
+    async function initGuestCloud() {
+      if (!rawConfig) return;
+      try {
+        const firebaseConfig = JSON.parse(rawConfig);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (initialToken) {
+          await signInWithCustomToken(auth, initialToken);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+        isCloudReady = true;
+
+        const infoRef = doc(db, 'artifacts', appId, 'public', 'data', 'wedding_config', 'main');
+        onSnapshot(
+          infoRef,
+          (snap) => {
+            if (snap.exists()) {
+              window.onRemoteWeddingInfo?.(snap.data());
+            }
+          },
+          (err) => console.warn('監聽婚禮設定失敗:', err)
+        );
+      } catch (err) {
+        console.warn('初始化賓客雲端連線略過:', err);
+      }
+    }
+
+    initGuestCloud();
+  </script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FAF7F2',
+            champagne: '#F3EAE0',
+            gold: '#C5A059',
+            goldDark: '#A3813E',
+            roseDust: '#D8A7A7',
+            roseDeep: '#B57B7B',
+            crimson: '#B8333A',
+            crimsonDark: '#8E2228',
+            crimsonSoft: '#F9ECEC',
+            charcoal: '#3E3A39',
+            warmGray: '#7A726F'
+          },
+          fontFamily: {
+            serifZh: ['"Noto Serif TC"', 'serif'],
+            serifEn: ['"Cormorant Garamond"', 'serif'],
+            sansZh: ['"Noto Sans TC"', 'sans-serif']
+          },
+          animation: {
+            'spin-slow': 'spin 8s linear infinite',
+            'fade-in-up': 'fadeInUp 0.8s ease-out forwards'
+          },
+          keyframes: {
+            fadeInUp: {
+              '0%': { opacity: '0', transform: 'translateY(24px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' }
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FDF8F6;
+      color: #3E3A39;
+      font-family: 'Noto Sans TC', sans-serif;
+      overflow-x: hidden;
+    }
+
+    #petal-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    .luxury-card {
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(184, 51, 58, 0.24);
+      box-shadow: 0 12px 36px -10px rgba(184, 51, 58, 0.12);
+    }
+
+    .vinyl-disc {
+      background: radial-gradient(circle, #B8333A 0%, #B8333A 22%, #C5A059 23%, #C5A059 26%, #2C2827 27%, #1A1817 45%, #2E2A29 47%, #1A1817 65%, #2C2827 67%, #141212 100%);
+    }
+
+    #envelope-overlay {
+      perspective: 1400px;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+    #envelope-overlay.opened {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .envelope-flap {
+      transform-origin: top center;
+      transition: transform 0.85s cubic-bezier(0.4, 0, 0.2, 1);
+      backface-visibility: visible;
+    }
+    #envelope-overlay.opening .envelope-flap {
+      transform: rotateX(180deg);
+      z-index: 1;
+    }
+    .envelope-letter {
+      transition: transform 0.85s cubic-bezier(0.4, 0, 0.2, 1) 0.25s;
+    }
+    #envelope-overlay.opening .envelope-letter {
+      transform: translateY(-90px);
+    }
+    .wax-seal-btn {
+      box-shadow: 0 6px 20px rgba(142, 34, 40, 0.55), inset 0 2px 4px rgba(255, 235, 190, 0.5);
+      transition: transform 0.3s ease, opacity 0.4s ease;
+    }
+    #envelope-overlay.opening .wax-seal-btn {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.7);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-roseDust/30 selection:text-charcoal">
+
+  <div id="envelope-overlay" onclick="openWeddingEnvelope()" class="fixed inset-0 z-50 bg-gradient-to-b from-[#2A1214] via-[#4A181D] to-[#230E10] flex flex-col items-center justify-center p-4 cursor-pointer select-none">
+    <div class="text-center mb-6 animate-fade-in-up">
+      <p class="font-serifEn italic text-gold tracking-[0.25em] text-sm sm:text-base uppercase mb-1">Wedding Invitation</p>
+      <p class="font-serifZh text-cream/90 text-xs sm:text-sm tracking-[0.2em]">您有一份來自幸福的婚禮請柬</p>
+    </div>
+
+    <div class="relative w-full max-w-[340px] sm:max-w-[420px] h-[230px] sm:h-[270px] mx-auto">
+      <div class="absolute inset-0 rounded-2xl bg-gradient-to-br from-crimsonDark to-[#681419] border border-gold/50 shadow-2xl"></div>
+
+      <div class="envelope-letter absolute left-4 right-4 top-3 bottom-4 rounded-xl bg-cream border border-gold/60 shadow-lg flex flex-col items-center justify-center p-4 text-center z-10">
+        <span class="text-[10px] tracking-[0.25em] text-crimson uppercase font-serifEn mb-1">Save The Date</span>
+        <p id="env-couple-names" class="font-serifZh text-lg sm:text-2xl font-bold text-charcoal tracking-wider">劉丞軒 &amp; 陳玟嬡</p>
+        <div class="w-12 h-[1px] bg-gold/60 my-2"></div>
+        <p id="env-date-text" class="font-serifZh text-xs text-crimsonDark tracking-widest">2027 年 07 月 11 日</p>
+      </div>
+
+      <div class="absolute inset-0 z-20 pointer-events-none overflow-hidden rounded-2xl">
+        <div class="absolute inset-0 bg-gradient-to-r from-crimson to-crimsonDark" style="clip-path: polygon(0 0, 52% 52%, 0 100%);"></div>
+        <div class="absolute inset-0 bg-gradient-to-l from-crimson to-crimsonDark" style="clip-path: polygon(100% 0, 48% 52%, 100% 100%);"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[#99242B] to-crimson border-t border-gold/40" style="clip-path: polygon(0 100%, 50% 48%, 100% 100%);"></div>
+      </div>
+
+      <div class="envelope-flap absolute inset-x-0 top-0 h-[58%] z-30 pointer-events-none">
+        <div class="w-full h-full bg-gradient-to-b from-[#C73840] to-crimsonDark rounded-t-2xl shadow-md" style="clip-path: polygon(0 0, 100% 0, 50% 100%);"></div>
+      </div>
+
+      <button type="button" aria-label="點擊開啟婚禮信封" class="wax-seal-btn absolute left-1/2 top-[54%] -translate-x-1/2 -translate-y-1/2 z-40 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-[#D4AF37] via-gold to-goldDark border-2 border-[#FFF3C4] flex flex-col items-center justify-center text-crimsonDark">
+        <span class="font-serifZh font-bold text-2xl sm:text-3xl leading-none">囍</span>
+        <span class="text-[9px] font-bold tracking-widest mt-0.5">OPEN</span>
+      </button>
+    </div>
+
+    <div class="mt-7 flex items-center gap-2 text-gold/90 text-xs sm:text-sm tracking-[0.2em] animate-pulse">
+      <i class="fa-solid fa-hand-pointer"></i>
+      <span>點擊蠟封印章 · 展開幸福請柬</span>
+    </div>
+  </div>
+
+  <canvas id="petal-canvas"></canvas>
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-11/12 max-w-md"></div>
+
+  <header class="fixed top-0 left-0 right-0 z-40 px-4 py-3 sm:px-6 flex items-center justify-between pointer-events-none">
+    <div class="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/90 backdrop-blur-md border border-crimson/25 shadow-sm text-xs text-crimsonDark font-serifZh">
+      <span class="w-5 h-5 rounded-full bg-crimson text-gold font-bold text-[11px] inline-flex items-center justify-center">囍</span>
+      <span>幸福婚禮請柬</span>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-2 bg-white/90 backdrop-blur-md pl-3.5 pr-2 py-1.5 rounded-full border border-gold/40 shadow-md">
+      <div class="text-right max-w-[130px] sm:max-w-[180px]">
+        <p id="current-song-title" class="text-[11px] font-medium text-charcoal leading-tight truncate">Wherever you are</p>
+        <p id="music-status-text" class="text-[10px] text-warmGray truncate">永久循環播放中</p>
+      </div>
+      <button id="music-toggle-btn" onclick="toggleMusic()" aria-label="播放或暫停婚禮音樂" class="relative w-10 h-10 rounded-full vinyl-disc flex items-center justify-center shadow-inner border border-gold/60 transition-transform active:scale-95 shrink-0 animate-spin-slow">
+        <span class="w-2.5 h-2.5 rounded-full bg-cream border border-gold"></span>
+        <span class="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-roseDeep text-white text-[9px] flex items-center justify-center shadow"><i class="fa-solid fa-music"></i></span>
+      </button>
+    </div>
+  </header>
+
+  <audio id="custom-wedding-audio" loop autoplay playsinline preload="auto" data-embedded-audio="" src="music.mp3"></audio>
+
+  <section class="relative min-h-screen flex flex-col items-center justify-center px-4 pt-20 pb-14 text-center overflow-hidden">
+    <div class="absolute top-12 left-1/2 -translate-x-1/2 w-[340px] h-[340px] sm:w-[560px] sm:h-[560px] rounded-full bg-gradient-to-tr from-crimson/20 via-roseDust/30 to-gold/25 blur-3xl -z-10"></div>
+
+    <div class="max-w-3xl mx-auto w-full animate-fade-in-up">
+      <div class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-crimson text-gold font-serifZh font-bold text-xl border-2 border-gold/80 shadow-md mb-3">
+        囍
+      </div>
+      <p class="font-serifEn italic text-crimson text-lg sm:text-2xl tracking-[0.2em] uppercase mb-2">
+        Save The Date
+      </p>
+      <div class="flex items-center justify-center gap-3 mb-5">
+        <span class="h-[1px] w-10 sm:w-16 bg-crimson/40"></span>
+        <span class="text-xs sm:text-sm tracking-[0.25em] text-warmGray font-light">敬邀您見證我們的幸福時刻</span>
+        <span class="h-[1px] w-10 sm:w-16 bg-crimson/40"></span>
+      </div>
+
+      <div class="relative mx-auto w-64 h-80 sm:w-72 sm:h-96 mb-7 group">
+        <div class="absolute inset-0 rounded-t-full rounded-b-3xl border-2 border-crimson/50 translate-x-2.5 translate-y-2.5 transition-transform group-hover:translate-x-1.5 group-hover:translate-y-1.5"></div>
+        <div class="relative w-full h-full rounded-t-full rounded-b-3xl overflow-hidden shadow-xl border-4 border-white bg-champagne">
+          <img id="hero-main-photo" src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=900&q=80" onerror="this.src='https://placehold.co/600x800/F3EAE0/A3813E?text=Our+Wedding'" alt="新人婚紗主視覺" class="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105">
+        </div>
+      </div>
+
+      <h1 class="font-serifZh text-3xl sm:text-5xl font-bold text-charcoal tracking-wider mb-2 flex items-center justify-center gap-3 sm:gap-5 flex-wrap">
+        <span id="groom-name">劉丞軒</span>
+        <span class="font-serifEn italic text-crimson text-3xl sm:text-4xl font-normal">&amp;</span>
+        <span id="bride-name">陳玟嬡</span>
+      </h1>
+      <p id="couple-en-names" class="font-serifEn italic text-warmGray text-lg sm:text-xl tracking-widest mb-6">Ian &amp; Ellie</p>
+
+      <div class="inline-flex items-center gap-3 px-6 py-2.5 rounded-full bg-crimsonSoft/90 border border-crimson/35 shadow-sm mb-8">
+        <i class="fa-regular fa-calendar-heart text-crimson"></i>
+        <span id="wedding-date-display" class="font-serifZh font-semibold text-sm sm:text-base tracking-widest text-crimsonDark">2027 年 07 月 11 日（星期日）午宴</span>
+      </div>
+
+      <div class="grid grid-cols-4 gap-2.5 sm:gap-4 max-w-md mx-auto mb-9">
+        <div class="luxury-card rounded-2xl py-3 px-2 text-center">
+          <div id="cd-days" class="font-serifEn text-2xl sm:text-4xl font-bold text-goldDark">00</div>
+          <div class="text-[11px] sm:text-xs text-warmGray mt-0.5 tracking-widest">天 DAYS</div>
+        </div>
+        <div class="luxury-card rounded-2xl py-3 px-2 text-center">
+          <div id="cd-hours" class="font-serifEn text-2xl sm:text-4xl font-bold text-goldDark">00</div>
+          <div class="text-[11px] sm:text-xs text-warmGray mt-0.5 tracking-widest">時 HRS</div>
+        </div>
+        <div class="luxury-card rounded-2xl py-3 px-2 text-center">
+          <div id="cd-mins" class="font-serifEn text-2xl sm:text-4xl font-bold text-goldDark">00</div>
+          <div class="text-[11px] sm:text-xs text-warmGray mt-0.5 tracking-widest">分 MINS</div>
+        </div>
+        <div class="luxury-card rounded-2xl py-3 px-2 text-center border-crimson/35 bg-crimsonSoft/40">
+          <div id="cd-secs" class="font-serifEn text-2xl sm:text-4xl font-bold text-crimson">00</div>
+          <div class="text-[11px] sm:text-xs text-crimsonDark mt-0.5 tracking-widest">秒 SECS</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
+        <a href="#rsvp-section" class="px-7 py-3.5 rounded-full bg-gradient-to-r from-crimson via-crimsonDark to-goldDark text-white font-medium text-sm sm:text-base shadow-lg shadow-crimson/25 hover:opacity-95 transition active:scale-95 flex items-center gap-2 border border-gold/40">
+          <i class="fa-regular fa-envelope-open text-gold"></i>
+          <span>立即回覆出席</span>
+        </a>
+        <a href="#venue-section" class="px-6 py-3.5 rounded-full bg-white text-crimsonDark border border-crimson/35 font-medium text-sm sm:text-base hover:bg-crimsonSoft/60 transition active:scale-95 flex items-center gap-2">
+          <i class="fa-solid fa-location-dot text-crimson"></i>
+          <span>婚宴地點導航</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="py-16 px-4 sm:px-6 max-w-4xl mx-auto">
+    <div class="luxury-card rounded-3xl p-7 sm:p-12 text-center relative overflow-hidden">
+      <div class="text-crimson/60 text-3xl mb-3">
+        <i class="fa-solid fa-quote-left"></i>
+      </div>
+      <h2 class="font-serifZh text-2xl sm:text-3xl font-bold text-charcoal mb-2">我們的故事</h2>
+      <p class="font-serifEn italic text-crimson tracking-widest text-sm sm:text-base mb-6">Our Love Story</p>
+
+      <p id="love-story-text" class="whitespace-pre-line text-sm sm:text-base text-warmGray leading-loose max-w-2xl mx-auto font-light">從初見時的一杯咖啡，到並肩走過四季的風景。
+我們在平凡的日子裡發現彼此的閃耀，決定將往後的每一個朝暮，都寫進同一個名字裡。
+誠摯邀請生命中最重要的您，蒞臨見證我們人生最美好的新篇章。</p>
+    </div>
+  </section>
+
+  <section id="gallery-section" class="py-16 px-4 sm:px-6 max-w-5xl mx-auto">
+    <div class="text-center mb-10">
+      <p class="font-serifEn italic text-goldDark tracking-widest text-base">Pre-Wedding Gallery</p>
+      <h2 class="font-serifZh text-2xl sm:text-3xl font-bold text-charcoal mt-1">甜蜜婚紗寫真</h2>
+      <p class="text-xs sm:text-sm text-warmGray mt-2">點擊照片可放大欣賞幸福瞬間</p>
+    </div>
+
+    <div id="photo-gallery-grid" class="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5"></div>
+  </section>
+
+  <section id="venue-section" class="py-16 px-4 sm:px-6 max-w-5xl mx-auto">
+    <div class="text-center mb-10">
+      <p class="font-serifEn italic text-goldDark tracking-widest text-base">Wedding Banquet</p>
+      <h2 class="font-serifZh text-2xl sm:text-3xl font-bold text-charcoal mt-1">婚宴時間與地點</h2>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <div class="lg:col-span-6 luxury-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-crimsonSoft text-crimson text-xs font-medium mb-4 border border-crimson/25">
+            <i class="fa-solid fa-champagne-glasses"></i>
+            <span>誠摯敬邀入席 · 恭候光臨</span>
+          </div>
+
+          <h3 id="venue-name" class="font-serifZh text-xl sm:text-2xl font-bold text-charcoal mb-4">台北文華東方酒店 · 大宴會廳 (B2)</h3>
+
+          <div class="space-y-4 text-sm sm:text-base">
+            <div class="flex items-start gap-3.5">
+              <div class="w-9 h-9 rounded-full bg-crimsonSoft flex items-center justify-center text-crimson shrink-0 mt-0.5">
+                <i class="fa-solid fa-map-pin"></i>
+              </div>
+              <div>
+                <p class="font-medium text-charcoal">婚宴地點與地址</p>
+                <p id="venue-address" class="text-warmGray text-sm mt-0.5">台北市松山區敦化北路 158 號</p>
+                <button onclick="copyVenueAddress()" class="mt-2 inline-flex items-center gap-1.5 text-xs text-crimson hover:text-crimsonDark font-medium transition">
+                  <i class="fa-regular fa-copy"></i>
+                  <span>複製地址</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3.5">
+              <div class="w-9 h-9 rounded-full bg-crimsonSoft flex items-center justify-center text-crimson shrink-0 mt-0.5">
+                <i class="fa-solid fa-car-side"></i>
+              </div>
+              <div>
+                <p class="font-medium text-charcoal">交通與停車資訊</p>
+                <p id="venue-parking" class="text-warmGray text-sm mt-0.5 leading-relaxed">捷運台北小巨蛋站 1 號出口步行約 8 分鐘；館內備有賓客專屬免費地下停車場。</p>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3.5">
+              <div class="w-9 h-9 rounded-full bg-[#06C755]/15 flex items-center justify-center text-[#06C755] shrink-0 mt-0.5">
+                <i class="fa-brands fa-line text-lg"></i>
+              </div>
+              <div class="flex-1">
+                <p class="font-medium text-charcoal">婚禮官方 LINE 聯繫</p>
+                <p class="text-warmGray text-xs sm:text-sm mt-0.5">有任何疑問或需要協助，歡迎直接加入我們的官方 LINE</p>
+                <a id="official-line-link" href="https://lin.ee/ZffM266" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#06C755] hover:bg-[#05b34c] text-white text-xs font-medium shadow-sm transition cursor-pointer">
+                  <i class="fa-brands fa-line"></i>
+                  <span>前往官方 LINE</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-7 pt-5 border-t border-crimson/20 flex items-center gap-3 flex-wrap">
+          <a id="google-maps-link" href="https://www.google.com/maps/search/?api=1&query=%E5%8F%B0%E5%8C%97%E5%B8%82%E6%9D%BE%E5%B1%B1%E5%8D%80%E6%95%A6%E5%8C%96%E5%8C%97%E8%B7%AF%20158%20%E8%99%9F" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-crimson to-crimsonDark text-white text-center text-sm font-medium hover:opacity-95 transition shadow-sm flex items-center justify-center gap-2 border border-gold/40">
+            <i class="fa-solid fa-diamond-turn-right text-gold"></i>
+            <span>開啟 Google 地圖導航</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="lg:col-span-6 luxury-card rounded-3xl overflow-hidden min-h-[300px] sm:min-h-[360px] flex flex-col">
+        <iframe id="venue-map-iframe" title="婚宴場地地圖" src="https://maps.google.com/maps?q=%E5%8F%B0%E5%8C%97%E5%B8%82%E6%9D%BE%E5%B1%B1%E5%8D%80%E6%95%A6%E5%8C%96%E5%8C%97%E8%B7%AF%20158%20%E8%99%9F&t=&z=16&ie=UTF8&iwloc=&output=embed" class="w-full h-full min-h-[300px] sm:min-h-[360px] border-0 flex-1" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+    </div>
+
+    <div class="luxury-card rounded-3xl p-6 sm:p-8 mt-6">
+      <div class="text-center mb-8">
+        <p class="font-serifEn italic text-crimson tracking-widest text-sm sm:text-base">Wedding Timeline</p>
+        <h3 class="font-serifZh text-xl sm:text-2xl font-bold text-charcoal mt-0.5">婚禮當日流程時刻</h3>
+        <p class="text-xs text-warmGray mt-1">敬請貴賓準時蒞臨，與我們共度每一個珍貴瞬間</p>
+      </div>
+
+      <div class="relative max-w-xl mx-auto">
+        <div class="absolute left-1/2 top-5 bottom-5 w-[2px] -translate-x-1/2 bg-gradient-to-b from-crimson/25 via-gold/60 to-crimson/25"></div>
+
+        <div class="space-y-6 sm:space-y-7">
+          <div class="relative flex flex-col items-center">
+            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-crimson text-gold flex items-center justify-center text-sm sm:text-base shadow-md border-2 border-gold/80 shrink-0 z-10 mb-2.5">
+              <i class="fa-solid fa-martini-glass-citrus"></i>
+            </div>
+            <div class="w-full max-w-md rounded-2xl bg-white/95 border border-crimson/25 p-4 sm:p-5 shadow-sm text-center z-10">
+              <div class="flex items-center justify-center gap-2 mb-1">
+                <span id="time1" class="font-serifEn font-bold text-lg sm:text-xl text-crimson tracking-wider">11:00</span>
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-crimsonSoft/70 text-crimsonDark border border-crimson/20">STEP 01</span>
+              </div>
+              <h4 id="event1Title" class="font-serifZh font-bold text-base sm:text-lg text-charcoal">迎賓酒會</h4>
+              <p id="event1Desc" class="text-xs sm:text-sm text-warmGray mt-1 leading-relaxed">賓客簽到 · 拍照互動與精緻茶點</p>
+            </div>
+          </div>
+
+          <div class="relative flex flex-col items-center">
+            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-crimson text-gold flex items-center justify-center text-sm sm:text-base shadow-md border-2 border-gold/80 shrink-0 z-10 mb-2.5">
+              <i class="fa-solid fa-ring"></i>
+            </div>
+            <div class="w-full max-w-md rounded-2xl bg-white/95 border border-crimson/25 p-4 sm:p-5 shadow-sm text-center z-10">
+              <div class="flex items-center justify-center gap-2 mb-1">
+                <span id="time2" class="font-serifEn font-bold text-lg sm:text-xl text-crimson tracking-wider">11:30</span>
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-crimsonSoft/70 text-crimsonDark border border-crimson/20">STEP 02</span>
+              </div>
+              <h4 id="event2Title" class="font-serifZh font-bold text-base sm:text-lg text-charcoal">證婚儀式</h4>
+              <p id="event2Desc" class="text-xs sm:text-sm text-warmGray mt-1 leading-relaxed">誓言交換 · 在親友見證下許下承諾</p>
+            </div>
+          </div>
+
+          <div class="relative flex flex-col items-center">
+            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-crimson text-gold flex items-center justify-center text-sm sm:text-base shadow-md border-2 border-gold/80 shrink-0 z-10 mb-2.5">
+              <i class="fa-solid fa-heart"></i>
+            </div>
+            <div class="w-full max-w-md rounded-2xl bg-white/95 border border-crimson/25 p-4 sm:p-5 shadow-sm text-center z-10">
+              <div class="flex items-center justify-center gap-2 mb-1">
+                <span id="time3" class="font-serifEn font-bold text-lg sm:text-xl text-crimson tracking-wider">12:00</span>
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-crimsonSoft/70 text-crimsonDark border border-crimson/20">STEP 03</span>
+              </div>
+              <h4 id="event3Title" class="font-serifZh font-bold text-base sm:text-lg text-charcoal">幸福進場</h4>
+              <p id="event3Desc" class="text-xs sm:text-sm text-warmGray mt-1 leading-relaxed">紅毯進場 · 香檳塔與舉杯同慶</p>
+            </div>
+          </div>
+
+          <div class="relative flex flex-col items-center">
+            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-crimson text-gold flex items-center justify-center text-sm sm:text-base shadow-md border-2 border-gold/80 shrink-0 z-10 mb-2.5">
+              <i class="fa-solid fa-utensils"></i>
+            </div>
+            <div class="w-full max-w-md rounded-2xl bg-white/95 border border-crimson/25 p-4 sm:p-5 shadow-sm text-center z-10">
+              <div class="flex items-center justify-center gap-2 mb-1">
+                <span id="time4" class="font-serifEn font-bold text-lg sm:text-xl text-crimson tracking-wider">12:30</span>
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-crimsonSoft/70 text-crimsonDark border border-crimson/20">STEP 04</span>
+              </div>
+              <h4 id="event4Title" class="font-serifZh font-bold text-base sm:text-lg text-charcoal">午宴開席</h4>
+              <p id="event4Desc" class="text-xs sm:text-sm text-warmGray mt-1 leading-relaxed">佳餚饗宴 · 幸福遊戲與敬酒祝福</p>
+            </div>
+          </div>
+
+          <div class="relative flex flex-col items-center">
+            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-crimson text-gold flex items-center justify-center text-sm sm:text-base shadow-md border-2 border-gold/80 shrink-0 z-10 mb-2.5">
+              <i class="fa-solid fa-camera-retro"></i>
+            </div>
+            <div class="w-full max-w-md rounded-2xl bg-white/95 border border-crimson/25 p-4 sm:p-5 shadow-sm text-center z-10">
+              <div class="flex items-center justify-center gap-2 mb-1">
+                <span id="time5" class="font-serifEn font-bold text-lg sm:text-xl text-crimson tracking-wider">14:30</span>
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-crimsonSoft/70 text-crimsonDark border border-crimson/20">STEP 05</span>
+              </div>
+              <h4 id="event5Title" class="font-serifZh font-bold text-base sm:text-lg text-charcoal">送客合影</h4>
+              <p id="event5Desc" class="text-xs sm:text-sm text-warmGray mt-1 leading-relaxed">喜糖分享 · 留下最溫暖的紀念合照</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="rsvp-section" class="py-16 px-4 sm:px-6 max-w-3xl mx-auto">
+    <div class="luxury-card rounded-3xl p-6 sm:p-10 relative">
+      <div class="text-center mb-8">
+        <p class="font-serifEn italic text-goldDark tracking-widest text-base">R.S.V.P.</p>
+        <h2 class="font-serifZh text-2xl sm:text-3xl font-bold text-charcoal mt-1">賓客出席回覆與祝福</h2>
+        <p class="text-xs sm:text-sm text-warmGray mt-2">請填寫以下資訊，讓我們為您安排最舒適的座位與餐點</p>
+      </div>
+
+      <form id="rsvp-form" onsubmit="handleGuestRsvpSubmit(event)" class="space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="guest-name" class="block text-sm font-medium text-charcoal mb-1.5">
+              您的姓名 <span class="text-crimson">*</span>
+            </label>
+            <input type="text" id="guest-name" required placeholder="請輸入您的全名" class="w-full px-4 py-3 rounded-xl bg-cream/70 border border-gold/30 focus:border-gold focus:bg-white focus:outline-none text-sm transition">
+          </div>
+
+          <div>
+            <label for="guest-relation" class="block text-sm font-medium text-charcoal mb-1.5">
+              與新人關係 <span class="text-crimson">*</span>
+            </label>
+            <select id="guest-relation" class="w-full px-4 py-3 rounded-xl bg-cream/70 border border-gold/30 focus:border-gold focus:bg-white focus:outline-none text-sm transition">
+              <option value="男方親友">男方親友</option>
+              <option value="女方親友">女方親友</option>
+              <option value="共同好友">共同好友</option>
+              <option value="同事夥伴">同事夥伴</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-charcoal mb-2">
+            是否出席婚宴 <span class="text-crimson">*</span>
+          </label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="cursor-pointer">
+              <input type="radio" name="attending" value="準時出席" checked onchange="toggleAttendanceFields(true)" class="peer hidden">
+              <div class="py-3 px-4 rounded-xl border border-crimson/30 bg-crimsonSoft/40 text-center text-sm font-medium text-warmGray peer-checked:bg-crimson peer-checked:text-white peer-checked:border-crimson transition shadow-sm">
+                <i class="fa-solid fa-heart mr-1.5 text-gold"></i>欣然出席
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="attending" value="不克出席" onchange="toggleAttendanceFields(false)" class="peer hidden">
+              <div class="py-3 px-4 rounded-xl border border-gold/30 bg-cream/50 text-center text-sm font-medium text-warmGray peer-checked:bg-charcoal peer-checked:text-white peer-checked:border-charcoal transition">
+                <i class="fa-regular fa-paper-plane mr-1.5"></i>祝福但無法出席
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div id="attendance-details-box" class="space-y-4 pt-1 transition-all">
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label for="adult-count" class="block text-xs sm:text-sm font-medium text-charcoal mb-1.5">大人人數</label>
+              <select id="adult-count" class="w-full px-3 py-3 rounded-xl bg-cream/70 border border-gold/30 focus:border-gold focus:bg-white focus:outline-none text-sm">
+                <option value="1">1 位</option>
+                <option value="2" selected>2 位</option>
+                <option value="3">3 位</option>
+                <option value="4">4 位</option>
+                <option value="5">5 位</option>
+              </select>
+            </div>
+            <div>
+              <label for="child-count" class="block text-xs sm:text-sm font-medium text-charcoal mb-1.5">兒童人數</label>
+              <select id="child-count" class="w-full px-3 py-3 rounded-xl bg-cream/70 border border-gold/30 focus:border-gold focus:bg-white focus:outline-none text-sm">
+                <option value="0" selected>0 位</option>
+                <option value="1">1 位</option>
+                <option value="2">2 位</option>
+                <option value="3">3 位</option>
+              </select>
+            </div>
+            <div>
+              <label for="baby-chair" class="block text-xs sm:text-sm font-medium text-charcoal mb-1.5">兒童座椅</label>
+              <select id="baby-chair" class="w-full px-3 py-3 rounded-xl bg-cream/70 border border-gold/30 focus:border-gold focus:bg-white focus:outline-none text-sm">
+                <option value="0" selected>不需要</option>
+                <option value="1">1 張</option>
+                <option value="2">2 張</option>
+                <option value="3">3 張</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="dietary-req" class="block text-sm font-medium text-charcoal mb-1.5">
+              飲食習慣與特殊需求
+            </label>
+            <select id="dietary-req" class="w-full px-4 py-3 rounded-xl bg-cream/70 border border-gold/30 focus:border-gold focus:bg-white focus:outline-none text-sm">
+              <option value="一般葷食">一般葷食（無特殊禁忌）</option>
+              <option value="全素 / 蛋奶素">需要素食餐點</option>
+              <option value="不吃牛">不吃牛肉</option>
+              <option value="不吃海鮮">不吃海鮮 / 甲殼類過敏</option>
+              <option value="需兒童餐">包含兒童餐需求</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="guest-message" class="block text-sm font-medium text-charcoal mb-1.5">
+            給新人的祝福留言（選填）
+          </label>
+          <textarea id="guest-message" rows="3" placeholder="寫下想對新人說的祝福話語吧！（可不填）" class="w-full px-4 py-3 rounded-xl bg-cream/70 border border-gold/30 focus:border-gold focus:bg-white focus:outline-none text-sm transition resize-none"></textarea>
+        </div>
+
+        <button type="submit" id="rsvp-submit-btn" class="w-full py-4 rounded-xl bg-gradient-to-r from-crimson via-crimsonDark to-goldDark text-white font-semibold text-base shadow-lg shadow-crimson/25 hover:opacity-95 transition active:scale-[0.99] flex items-center justify-center gap-2 border border-gold/40 disabled:opacity-60 disabled:cursor-not-allowed">
+          <i id="rsvp-submit-icon" class="fa-solid fa-paper-plane text-gold"></i>
+          <span id="rsvp-submit-text">送出回覆與祝福</span>
+        </button>
+      </form>
+
+      <div id="rsvp-thank-you-box" class="hidden mt-6 rounded-2xl bg-crimsonSoft/80 border border-crimson/30 p-5 text-center">
+        <p class="font-serifZh font-bold text-base sm:text-lg text-crimsonDark mb-1">感謝您的回覆與滿滿祝福！</p>
+        <p class="text-xs sm:text-sm text-warmGray">我們已收到您的資訊，期待在婚禮當天與您相聚。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="py-12 px-4 text-center border-t border-crimson/25 bg-gradient-to-b from-champagne/40 to-crimsonSoft/60 mt-10">
+    <div class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-crimson text-gold font-serifZh font-bold text-base border border-gold/80 shadow-sm mb-2">
+      囍
+    </div>
+    <p id="footer-names" class="font-serifZh text-lg font-bold text-charcoal tracking-widest mb-1">劉丞軒 &amp; 陳玟嬡</p>
+    <p class="font-serifEn italic text-crimson text-sm tracking-widest mb-4">
+      Thank you for being part of our special day
+    </p>
+    <div class="mb-4 flex items-center justify-center">
+      <a id="footer-line-link" href="https://lin.ee/ZffM266" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#06C755] hover:bg-[#05b34c] text-white text-xs sm:text-sm font-medium shadow-sm transition active:scale-95 cursor-pointer">
+        <i class="fa-brands fa-line text-base"></i>
+        <span>婚禮官方 LINE</span>
+      </a>
+    </div>
+    <p class="text-xs text-warmGray">
+      專屬婚禮互動邀請函 · 永結同心 · 百年好合
+    </p>
+  </footer>
+
+  <div id="lightbox-modal" onclick="closeLightbox(event)" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <button onclick="closeLightbox(event, true)" aria-label="關閉預覽" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 text-white hover:bg-white/30 flex items-center justify-center text-lg transition">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <button onclick="navigateLightbox(-1, event)" aria-label="上一張" class="absolute left-3 sm:left-8 w-11 h-11 rounded-full bg-white/15 text-white hover:bg-white/30 flex items-center justify-center text-lg transition">
+      <i class="fa-solid fa-chevron-left"></i>
+    </button>
+    <div class="max-w-4xl max-h-[85vh] flex flex-col items-center">
+      <img id="lightbox-img" src="" alt="婚紗照放大檢視" class="max-h-[78vh] w-auto rounded-2xl shadow-2xl object-contain">
+      <p id="lightbox-caption" class="text-white/90 text-sm mt-3 font-serifZh tracking-wider"></p>
+    </div>
+    <button onclick="navigateLightbox(1, event)" aria-label="下一張" class="absolute right-3 sm:right-8 w-11 h-11 rounded-full bg-white/15 text-white hover:bg-white/30 flex items-center justify-center text-lg transition">
+      <i class="fa-solid fa-chevron-right"></i>
+    </button>
+  </div>
+
+  <script>
+    const FIXED_SONG_TITLE = 'Wherever you are';
+
+    const STORAGE_KEYS = {
+      WEDDING_INFO: 'wedding_custom_info_v1',
+      GALLERY_PHOTOS: 'wedding_gallery_photos_v1',
+      RSVP_LIST: 'wedding_rsvp_list_v1'
+    };
+
+    const defaultWeddingInfo = {
+      groomName: '劉丞軒',
+      brideName: '陳玟嬡',
+      coupleEn: 'Ian & Ellie',
+      dateDisplay: '2027 年 07 月 11 日（星期日）午宴',
+      targetDatetime: '2027-07-11T12:00:00',
+      musicUrl: 'music.mp3',
+      musicTitle: 'Wherever you are',
+      heroPhoto: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=900&q=80',
+      loveStory: '從初見時的一杯咖啡，到並肩走過四季的風景。\n我們在平凡的日子裡發現彼此的閃耀，決定將往後的每一個朝暮，都寫進同一個名字裡。\n誠摯邀請生命中最重要的您，蒞臨見證我們人生最美好的新篇章。',
+      venueName: '台北文華東方酒店 · 大宴會廳 (B2)',
+      address: '台北市松山區敦化北路 158 號',
+      parking: '捷運台北小巨蛋站 1 號出口步行約 8 分鐘；館內備有賓客專屬免費地下停車場。',
+      officialLineUrl: 'https://lin.ee/ZffM266',
+      time1: '11:00',
+      event1Title: '迎賓酒會',
+      event1Desc: '賓客簽到 · 拍照互動與精緻茶點',
+      time2: '11:30',
+      event2Title: '證婚儀式',
+      event2Desc: '誓言交換 · 在親友見證下許下承諾',
+      time3: '12:00',
+      event3Title: '幸福進場',
+      event3Desc: '紅毯進場 · 香檳塔與舉杯同慶',
+      time4: '12:30',
+      event4Title: '午宴開席',
+      event4Desc: '佳餚饗宴 · 幸福遊戲與敬酒祝福',
+      time5: '14:30',
+      event5Title: '送客合影',
+      event5Desc: '喜糖分享 · 留下最溫暖的紀念合照',
+      googleNotifyWebhook: 'https://script.google.com/macros/s/AKfycbz4G5ipctqFGM8rm-BvPGewNZ2wtx3lP3EF3HtTOVjsypSYi3XXrFbgfVpLn3wShPrS/exec'
+    };
+
+    const defaultGalleryPhotos = [
+      { url: 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=800&q=80', caption: '執子之手 · 晨光微風' },
+      { url: 'https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&w=800&q=80', caption: '永恆承諾 · 交換戒心' },
+      { url: 'https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?auto=format&fit=crop&w=800&q=80', caption: '漫步花海 · 幸福序曲' },
+      { url: 'https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=800&q=80', caption: '白紗夢境 · 溫柔凝望' },
+      { url: 'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=800&q=80', caption: '星光燦爛 · 共舞今宵' },
+      { url: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=800&q=80', caption: '花團錦簇 · 摯愛一生' }
+    ];
+
+    let weddingInfo = { ...defaultWeddingInfo };
+    let galleryPhotos = [...defaultGalleryPhotos];
+    let currentLightboxIndex = 0;
+    let isSubmittingRsvp = false;
+
+    let musicState = {
+      title: FIXED_SONG_TITLE,
+      src: 'music.mp3',
+      volume: 0.75,
+      isPlaying: false
+    };
+
+    function openWeddingEnvelope() {
+      const overlay = document.getElementById('envelope-overlay');
+      if (!overlay || overlay.classList.contains('opened')) return;
+      overlay.classList.add('opening');
+      playGuestAudio();
+      setTimeout(() => {
+        overlay.classList.add('opened');
+      }, 850);
+    }
+
+    function sanitizeSheetTimeOrText(val) {
+      if (val === undefined || val === null) return '';
+      const str = String(val).trim();
+      if (!str) return '';
+
+      if (/1899/.test(str) || /GMT[+-]\d{4}/.test(str)) {
+        const timeMatch = str.match(/\b(\d{1,2}):(\d{2})(?::\d{2})?\b/);
+        if (timeMatch) {
+          const hh = String(timeMatch[1]).padStart(2, '0');
+          const mm = String(timeMatch[2]).padStart(2, '0');
+          return `${hh}:${mm}`;
+        }
+        const parsedDate = new Date(str);
+        if (!Number.isNaN(parsedDate.getTime())) {
+          const hh = String(parsedDate.getHours()).padStart(2, '0');
+          const mm = String(parsedDate.getMinutes()).padStart(2, '0');
+          return `${hh}:${mm}`;
+        }
+      }
+
+      if (str.length >= 6 && str.length % 2 === 0) {
+        const half = str.length / 2;
+        const firstHalf = str.slice(0, half);
+        const secondHalf = str.slice(half);
+        if (firstHalf === secondHalf) {
+          return firstHalf.trim();
+        }
+      }
+      const lines = str.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (lines.length >= 2 && lines.length % 2 === 0) {
+        const halfLines = lines.length / 2;
+        const topPart = lines.slice(0, halfLines).join('\n');
+        const bottomPart = lines.slice(halfLines).join('\n');
+        if (topPart === bottomPart) {
+          return topPart;
+        }
+      }
+
+      return str;
+    }
+
+    function sanitizeTargetDatetimeFromSheet(val) {
+      if (!val) return defaultWeddingInfo.targetDatetime;
+      const str = String(val).trim();
+      if (!str) return defaultWeddingInfo.targetDatetime;
+
+      const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (isoMatch) {
+        const y = isoMatch[1];
+        const m = String(isoMatch[2]).padStart(2, '0');
+        const d = String(isoMatch[3]).padStart(2, '0');
+        const hh = String(isoMatch[4] || '12').padStart(2, '0');
+        const mm = String(isoMatch[5] || '00').padStart(2, '0');
+        const ss = String(isoMatch[6] || '00').padStart(2, '0');
+        return `${y}-${m}-${d}T${hh}:${mm}:${ss}`;
+      }
+
+      const parsed = new Date(str);
+      if (!Number.isNaN(parsed.getTime()) && parsed.getFullYear() >= 2020) {
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        const hh = String(parsed.getHours()).padStart(2, '0');
+        const mm = String(parsed.getMinutes()).padStart(2, '0');
+        const ss = String(parsed.getSeconds()).padStart(2, '0');
+        return `${y}-${m}-${d}T${hh}:${mm}:${ss}`;
+      }
+
+      return defaultWeddingInfo.targetDatetime;
+    }
+
+    function normalizeSheetConfig(rawCfg) {
+      if (!rawCfg || typeof rawCfg !== 'object') return {};
+      const cleaned = {};
+      const timeKeys = ['time1', 'time2', 'time3', 'time4', 'time5'];
+
+      Object.keys(rawCfg).forEach((key) => {
+        const val = rawCfg[key];
+        if (key === 'targetDatetime') {
+          cleaned[key] = sanitizeTargetDatetimeFromSheet(val);
+        } else if (timeKeys.includes(key)) {
+          cleaned[key] = sanitizeSheetTimeOrText(val);
+        } else if (typeof val === 'string') {
+          cleaned[key] = sanitizeSheetTimeOrText(val);
+        } else {
+          cleaned[key] = val;
+        }
+      });
+
+      return cleaned;
+    }
+
+    function applyGalleryFromConfig(cfg) {
+      if (!cfg) return;
+      if (Array.isArray(cfg.galleryPhotos) && cfg.galleryPhotos.length > 0) {
+        galleryPhotos = cfg.galleryPhotos;
+        renderGallery();
+        return;
+      }
+      if (typeof cfg.galleryPhotosJson === 'string' && cfg.galleryPhotosJson.trim()) {
+        try {
+          const parsed = JSON.parse(cfg.galleryPhotosJson);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            galleryPhotos = parsed;
+            try {
+              localStorage.setItem(STORAGE_KEYS.GALLERY_PHOTOS, JSON.stringify(galleryPhotos));
+            } catch (e) {}
+            renderGallery();
+          }
+        } catch (e) {}
+      }
+    }
+
+    function loadGuestWeddingData() {
+      try {
+        const savedInfo = localStorage.getItem(STORAGE_KEYS.WEDDING_INFO);
+        if (savedInfo) {
+          weddingInfo = { ...defaultWeddingInfo, ...normalizeSheetConfig(JSON.parse(savedInfo)) };
+        }
+      } catch (e) {}
+
+      try {
+        const savedPhotos = localStorage.getItem(STORAGE_KEYS.GALLERY_PHOTOS);
+        if (savedPhotos) {
+          const parsed = JSON.parse(savedPhotos);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            galleryPhotos = parsed;
+          }
+        }
+      } catch (e) {}
+    }
+
+    function applyRemoteMusicConfig(url, title) {
+      const audioEl = document.getElementById('custom-wedding-audio');
+      const cleanUrl = (url || '').trim();
+      if (title) {
+        musicState.title = title;
+      }
+      if (cleanUrl && audioEl && musicState.src !== cleanUrl) {
+        musicState.src = cleanUrl;
+        const wasPlaying = musicState.isPlaying;
+        audioEl.src = cleanUrl;
+        audioEl.load();
+        if (wasPlaying) {
+          playGuestAudio();
+        }
+      }
+      syncGuestMusicUI(musicState.isPlaying);
+    }
+
+    function applyGuestWeddingInfo() {
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && val !== undefined && val !== null) {
+          el.textContent = sanitizeSheetTimeOrText(val);
+        }
+      };
+
+      setText('groom-name', weddingInfo.groomName);
+      setText('bride-name', weddingInfo.brideName);
+      setText('couple-en-names', weddingInfo.coupleEn);
+      setText('wedding-date-display', weddingInfo.dateDisplay);
+      setText('venue-name', weddingInfo.venueName);
+      setText('venue-address', weddingInfo.address);
+      setText('venue-parking', weddingInfo.parking);
+
+      setText('time1', weddingInfo.time1);
+      setText('event1Title', weddingInfo.event1Title);
+      setText('event1Desc', weddingInfo.event1Desc);
+      setText('time2', weddingInfo.time2);
+      setText('event2Title', weddingInfo.event2Title);
+      setText('event2Desc', weddingInfo.event2Desc);
+      setText('time3', weddingInfo.time3);
+      setText('event3Title', weddingInfo.event3Title);
+      setText('event3Desc', weddingInfo.event3Desc);
+      setText('time4', weddingInfo.time4);
+      setText('event4Title', weddingInfo.event4Title);
+      setText('event4Desc', weddingInfo.event4Desc);
+      setText('time5', weddingInfo.time5);
+      setText('event5Title', weddingInfo.event5Title);
+      setText('event5Desc', weddingInfo.event5Desc);
+
+      const storyEl = document.getElementById('love-story-text');
+      if (storyEl && weddingInfo.loveStory) {
+        storyEl.innerText = sanitizeSheetTimeOrText(weddingInfo.loveStory);
+      }
+
+      const heroImg = document.getElementById('hero-main-photo');
+      if (heroImg && weddingInfo.heroPhoto) {
+        heroImg.src = weddingInfo.heroPhoto;
+      }
+
+      const envCouple = document.getElementById('env-couple-names');
+      if (envCouple) envCouple.textContent = `${weddingInfo.groomName} & ${weddingInfo.brideName}`;
+
+      const envDate = document.getElementById('env-date-text');
+      if (envDate) envDate.textContent = weddingInfo.dateDisplay;
+
+      const footerNames = document.getElementById('footer-names');
+      if (footerNames) footerNames.textContent = `${weddingInfo.groomName} & ${weddingInfo.brideName}`;
+
+      const lineUrl = 'https://lin.ee/ZffM266';
+      const topLine = document.getElementById('official-line-link');
+      const footerLine = document.getElementById('footer-line-link');
+      if (topLine) topLine.href = lineUrl;
+      if (footerLine) footerLine.href = lineUrl;
+
+      const safeAddress = (weddingInfo.address || defaultWeddingInfo.address).trim();
+      const encoded = encodeURIComponent(safeAddress);
+      const mapLink = document.getElementById('google-maps-link');
+      const mapIframe = document.getElementById('venue-map-iframe');
+      if (mapLink) mapLink.href = `https://www.google.com/maps/search/?api=1&query=${encoded}`;
+      if (mapIframe) mapIframe.src = `https://maps.google.com/maps?q=${encoded}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
+    }
+
+    async function loadConfigFromGoogleSheet() {
+      const webhookUrl = (weddingInfo.googleNotifyWebhook || '').trim();
+      if (!webhookUrl) return;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        const sep = webhookUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${webhookUrl}${sep}action=get_config&_t=${Date.now()}`, {
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (!res.ok) return;
+        const payload = await res.json();
+        if (payload && payload.config && typeof payload.config === 'object') {
+          const normalized = normalizeSheetConfig(payload.config);
+          weddingInfo = {
+            ...weddingInfo,
+            ...normalized,
+            googleNotifyWebhook: weddingInfo.googleNotifyWebhook
+          };
+          try {
+            localStorage.setItem(STORAGE_KEYS.WEDDING_INFO, JSON.stringify(weddingInfo));
+          } catch (e) {}
+          applyGuestWeddingInfo();
+          applyGalleryFromConfig(payload.config);
+          if (weddingInfo.musicUrl) {
+            applyRemoteMusicConfig(weddingInfo.musicUrl, weddingInfo.musicTitle);
+          }
+        }
+      } catch (err) {
+        clearTimeout(timeoutId);
+        console.warn('讀取前台設定分頁略過:', err);
+      }
+    }
+
+    window.onRemoteWeddingInfo = function(remoteData) {
+      if (!remoteData) return;
+      const normalized = normalizeSheetConfig(remoteData);
+      weddingInfo = { ...weddingInfo, ...normalized };
+      delete weddingInfo.updatedAt;
+      try {
+        localStorage.setItem(STORAGE_KEYS.WEDDING_INFO, JSON.stringify(weddingInfo));
+      } catch (e) {}
+      applyGuestWeddingInfo();
+      applyGalleryFromConfig(remoteData);
+      if (weddingInfo.musicUrl) {
+        applyRemoteMusicConfig(weddingInfo.musicUrl, weddingInfo.musicTitle);
+      }
+    };
+
+    function bindGuestAudioLoop(audioEl) {
+      if (!audioEl || audioEl.dataset.loopBound === 'true') return;
+      audioEl.dataset.loopBound = 'true';
+      audioEl.loop = true;
+
+      audioEl.addEventListener('ended', () => {
+        audioEl.loop = true;
+        audioEl.currentTime = 0;
+        audioEl.play().then(() => syncGuestMusicUI(true)).catch(() => {});
+      });
+      audioEl.addEventListener('play', () => syncGuestMusicUI(true));
+      audioEl.addEventListener('pause', () => {
+        if (!audioEl.ended) syncGuestMusicUI(false);
+      });
+    }
+
+    function syncGuestMusicUI(playing) {
+      musicState.isPlaying = Boolean(playing);
+      const titleEl = document.getElementById('current-song-title');
+      const statusEl = document.getElementById('music-status-text');
+      const discBtn = document.getElementById('music-toggle-btn');
+
+      if (titleEl) titleEl.textContent = musicState.title || FIXED_SONG_TITLE;
+      if (statusEl) statusEl.textContent = musicState.isPlaying ? '永久循環播放中' : '點擊播放音樂';
+      if (discBtn) discBtn.classList.toggle('animate-spin-slow', musicState.isPlaying);
+    }
+
+    function initGuestMusic() {
+      const audioEl = document.getElementById('custom-wedding-audio');
+      bindGuestAudioLoop(audioEl);
+
+      if (audioEl) {
+        audioEl.volume = musicState.volume;
+        audioEl.loop = true;
+        const initialUrl = (weddingInfo.musicUrl || 'music.mp3').trim();
+        musicState.src = initialUrl;
+        audioEl.src = initialUrl;
+        audioEl.load();
+      }
+
+      syncGuestMusicUI(false);
+    }
+
+    async function playGuestAudio() {
+      const audioEl = document.getElementById('custom-wedding-audio');
+      if (!audioEl) return false;
+      if (!audioEl.src) {
+        audioEl.src = (weddingInfo.musicUrl || 'music.mp3').trim();
+      }
+      try {
+        audioEl.loop = true;
+        audioEl.volume = musicState.volume;
+        await audioEl.play();
+        syncGuestMusicUI(true);
+        return true;
+      } catch (err) {
+        syncGuestMusicUI(false);
+        return false;
+      }
+    }
+
+    function toggleMusic() {
+      const audioEl = document.getElementById('custom-wedding-audio');
+      if (!audioEl) return;
+      if (musicState.isPlaying) {
+        audioEl.pause();
+        syncGuestMusicUI(false);
+      } else {
+        playGuestAudio();
+      }
+    }
+
+    function renderGallery() {
+      const grid = document.getElementById('photo-gallery-grid');
+      if (!grid) return;
+      grid.innerHTML = galleryPhotos.map((photo, index) => `
+        <div onclick="openLightbox(${index})" class="group relative aspect-[3/4] rounded-2xl overflow-hidden bg-champagne shadow-md cursor-pointer border border-gold/25">
+          <img
+            src="${photo.url}"
+            onerror="this.src='https://placehold.co/600x800/F3EAE0/A3813E?text=Wedding+Photo'"
+            alt="${escapeHtml(photo.caption)}"
+            class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-3 sm:p-4">
+            <p class="text-white text-xs sm:text-sm font-serifZh tracking-wide truncate">${escapeHtml(photo.caption)}</p>
+          </div>
+          <div class="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-white/80 text-charcoal opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-xs shadow">
+            <i class="fa-solid fa-expand"></i>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openLightbox(index) {
+      currentLightboxIndex = index;
+      updateLightboxContent();
+      document.getElementById('lightbox-modal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function updateLightboxContent() {
+      const photo = galleryPhotos[currentLightboxIndex];
+      if (!photo) return;
+      document.getElementById('lightbox-img').src = photo.url;
+      document.getElementById('lightbox-caption').textContent = `${photo.caption} (${currentLightboxIndex + 1} / ${galleryPhotos.length})`;
+    }
+
+    function navigateLightbox(step, event) {
+      if (event) event.stopPropagation();
+      currentLightboxIndex = (currentLightboxIndex + step + galleryPhotos.length) % galleryPhotos.length;
+      updateLightboxContent();
+    }
+
+    function closeLightbox(event, force = false) {
+      if (force || event.target.id === 'lightbox-modal') {
+        document.getElementById('lightbox-modal').classList.add('hidden');
+        document.body.style.overflow = '';
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      const modal = document.getElementById('lightbox-modal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      if (e.key === 'Escape') closeLightbox(null, true);
+      if (e.key === 'ArrowLeft') navigateLightbox(-1);
+      if (e.key === 'ArrowRight') navigateLightbox(1);
+    });
+
+    function parseSafeTargetTimestamp(rawStr) {
+      const fallback = new Date('2027-07-11T12:00:00').getTime();
+      if (!rawStr) return fallback;
+      const str = String(rawStr).trim();
+      if (!str) return fallback;
+
+      const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (isoMatch) {
+        const y = Number(isoMatch[1]);
+        const m = Number(isoMatch[2]) - 1;
+        const d = Number(isoMatch[3]);
+        const hh = Number(isoMatch[4] || 12);
+        const mm = Number(isoMatch[5] || 0);
+        const ss = Number(isoMatch[6] || 0);
+        const t = new Date(y, m, d, hh, mm, ss).getTime();
+        if (!Number.isNaN(t) && y >= 2020) return t;
+      }
+
+      const parsed = new Date(str).getTime();
+      if (!Number.isNaN(parsed) && new Date(parsed).getFullYear() >= 2020) {
+        return parsed;
+      }
+      return fallback;
+    }
+
+    function startCountdownTimer() {
+      function updateTimer() {
+        const targetTime = parseSafeTargetTimestamp(weddingInfo.targetDatetime);
+        const now = Date.now();
+        const diff = Math.max(0, targetTime - now);
+
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+        const mins = Math.floor((diff / (1000 * 60)) % 60);
+        const secs = Math.floor((diff / 1000) % 60);
+
+        document.getElementById('cd-days').textContent = String(days).padStart(2, '0');
+        document.getElementById('cd-hours').textContent = String(hours).padStart(2, '0');
+        document.getElementById('cd-mins').textContent = String(mins).padStart(2, '0');
+        document.getElementById('cd-secs').textContent = String(secs).padStart(2, '0');
+      }
+      updateTimer();
+      setInterval(updateTimer, 1000);
+    }
+
+    function copyVenueAddress() {
+      const addressText = weddingInfo.address;
+      const tempInput = document.createElement('textarea');
+      tempInput.value = addressText;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast(`已複製婚宴地址：${addressText}`);
+      } catch (err) {
+        showToast('請長按地址文字進行複製');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    function toggleAttendanceFields(isAttending) {
+      const box = document.getElementById('attendance-details-box');
+      if (!box) return;
+      box.classList.toggle('hidden', !isAttending);
+    }
+
+    function handleGuestRsvpSubmit(event) {
+      event.preventDefault();
+      if (isSubmittingRsvp) return;
+
+      const name = document.getElementById('guest-name').value.trim();
+      const relation = document.getElementById('guest-relation').value;
+      const attending = document.querySelector('input[name="attending"]:checked').value;
+      const isAttending = attending === '準時出席';
+
+      const adults = isAttending ? parseInt(document.getElementById('adult-count').value, 10) : 0;
+      const children = isAttending ? parseInt(document.getElementById('child-count').value, 10) : 0;
+      const babyChair = isAttending ? parseInt(document.getElementById('baby-chair').value, 10) : 0;
+      const dietary = isAttending ? document.getElementById('dietary-req').value : '不克出席';
+      const message = document.getElementById('guest-message').value.trim();
+
+      if (!name) {
+        showToast('請填寫您的姓名喔！');
+        return;
+      }
+
+      isSubmittingRsvp = true;
+      const submitBtn = document.getElementById('rsvp-submit-btn');
+      const submitText = document.getElementById('rsvp-submit-text');
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitText) submitText.textContent = '已送出祝福！';
+
+      const now = new Date();
+      const timestamp = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      const entry = {
+        id: 'rsvp-' + Date.now(),
+        name,
+        relation,
+        attending,
+        adults,
+        children,
+        babyChair,
+        dietary,
+        message,
+        timestamp
+      };
+
+      try {
+        const existing = JSON.parse(localStorage.getItem(STORAGE_KEYS.RSVP_LIST) || '[]');
+        existing.unshift(entry);
+        localStorage.setItem(STORAGE_KEYS.RSVP_LIST, JSON.stringify(existing));
+      } catch (e) {}
+
+      document.getElementById('rsvp-form').reset();
+      toggleAttendanceFields(true);
+      document.getElementById('rsvp-thank-you-box')?.classList.remove('hidden');
+      showToast(`感謝 ${name} 的回覆與祝福！`);
+
+      window.guestCloudBridge?.addRsvpToCloud(entry).catch(() => {});
+
+      const webhookUrl = (weddingInfo.googleNotifyWebhook || '').trim();
+      if (webhookUrl) {
+        const payloadBody = JSON.stringify({
+          action: 'rsvp_submit',
+          ...entry,
+          couple: `${weddingInfo.groomName} & ${weddingInfo.brideName}`,
+          submittedAtIso: new Date().toISOString()
+        });
+
+        try {
+          if (navigator.sendBeacon) {
+            const blob = new Blob([payloadBody], { type: 'text/plain;charset=utf-8' });
+            navigator.sendBeacon(webhookUrl, blob);
+          } else {
+            fetch(webhookUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              keepalive: true,
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: payloadBody
+            }).catch(() => {});
+          }
+        } catch (err) {}
+      }
+
+      setTimeout(() => {
+        isSubmittingRsvp = false;
+        if (submitBtn) submitBtn.disabled = false;
+        if (submitText) submitText.textContent = '送出回覆與祝福';
+      }, 1200);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadGuestWeddingData();
+      applyGuestWeddingInfo();
+      renderGallery();
+      startCountdownTimer();
+      initPetalAnimation();
+      initGuestMusic();
+      loadConfigFromGoogleSheet();
+    });
+
+    function initPetalAnimation() {
+      const canvas = document.getElementById('petal-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let width = (canvas.width = window.innerWidth);
+      let height = (canvas.height = window.innerHeight);
+
+      window.addEventListener('resize', () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      const petalColors = ['rgba(184, 51, 58, 0.38)', 'rgba(216, 167, 167, 0.45)', 'rgba(197, 160, 89, 0.32)'];
+      const petalCount = window.innerWidth < 640 ? 16 : 26;
+
+      const petals = Array.from({ length: petalCount }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        size: 6 + Math.random() * 7,
+        speedY: 0.6 + Math.random() * 1.1,
+        speedX: -0.4 + Math.random() * 0.8,
+        angle: Math.random() * Math.PI * 2,
+        spin: -0.02 + Math.random() * 0.04,
+        color: petalColors[Math.floor(Math.random() * petalColors.length)]
+      }));
+
+      function draw() {
+        ctx.clearRect(0, 0, width, height);
+        petals.forEach(p => {
+          p.y += p.speedY;
+          p.x += p.speedX + Math.sin(p.angle) * 0.4;
+          p.angle += p.spin;
+
+          if (p.y > height + 20) {
+            p.y = -20;
+            p.x = Math.random() * width;
+          }
+          if (p.x > width + 20) p.x = -20;
+          if (p.x < -20) p.x = width + 20;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.bezierCurveTo(p.size, -p.size / 2, p.size * 1.4, p.size / 2, 0, p.size);
+          ctx.bezierCurveTo(-p.size * 1.4, p.size / 2, -p.size, -p.size / 2, 0, 0);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+          ctx.restore();
+        });
+        requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      toast.className = 'px-5 py-3 rounded-full bg-charcoal/95 text-white text-xs sm:text-sm shadow-xl border border-gold/40 flex items-center gap-2 transition-all duration-300 transform translate-y-0 opacity-100';
+      toast.innerHTML = `<i class="fa-solid fa-sparkles text-gold"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
